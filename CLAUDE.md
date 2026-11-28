@@ -19,8 +19,9 @@ Files at the repository root are for developing the template and are not install
   The comment above a recipe is its `just --list` description.
 - `template/scripts/_lib.sh`: shared helpers (manifest parsing, name validation, worktree sets, base records, colors).
   Every script sources it. A worktree branch's base is stored in git config as `branch.<branch>.meta-base`.
-  `wt-new` symlinks `worktrees/<branch>/.claude/settings.json` to the root `.claude/settings.json` (Claude Code reads
-  that file only from its start directory); `wt-rm` removes it and does not report it as a leftover file.
+  When the workspace has a root `.claude/settings.json`, `wt-new` symlinks `worktrees/<branch>/.claude/settings.json`
+  to it (Claude Code reads that file only from its start directory); `wt-rm` removes it and does not report it as a
+  leftover file.
   When the justfile exports `META_SUPERPOWERS=1` (shipped commented out), `wt-new` also symlinks
   `worktrees/<branch>/<repo>/.superpowers` to `../.superpowers` and adds `/.superpowers` to the repo's `info/exclude`,
   because superpowers' helper scripts put their plan workspace at the git toplevel of the directory they run in; the
@@ -36,7 +37,7 @@ Files at the repository root are for developing the template and are not install
   `wt-merge` is fast-forward only and never pushes. When `repos/<repo>` has the base checked out (and no uncommitted
   changes) it runs `merge --ff-only` there so the files follow; otherwise it moves only the local base branch ref
   (`update-ref` with the expected old value). A base checked out in another worktree is refused.
-  `wt-push-base` pushes the base without forcing. Neither is auto-allowed in `.claude/settings.json`.
+  `wt-push-base` pushes the base without forcing.
 - `template/scripts/*.sh`: one script per recipe, except that `wt-diff`, `wt-diff-head`, and `wt-diff-pr` share
   `wt-diff.sh` (mode as the first argument) and `wt-status` is `status.sh -w`.
 - `template/repos.txt`: the manifest, `<name> <git-url> [branch]` per line, `#` comments. Ships with examples only.
@@ -47,7 +48,9 @@ Files at the repository root are for developing the template and are not install
   It overrides the superpowers skills where they assume a single repository or a single session (plan location,
   worktree creation, subagent briefs, finishing). Users append it to the adopted instructions or delete it.
   Keep it consistent with the sections of `AGENTS-meta-repo.md` it refers to ("Cross-repo changes", "Finishing a task").
-- `template/.claude/settings.json`: allows read-only recipes without prompts in user workspaces.
+- The template ships no `.claude/settings.json`. Do not add permission allow rules for recipes: a rule such as
+  `Bash(just status *)` matches the command text only, and `just` runs the nearest justfile, so inside a repository
+  that has its own justfile the rule would run that repository's recipe without a prompt.
 - `template/.gitignore`: entries merged into the workspace's `.gitignore`, never copied as a file.
 - `README.md`: user documentation.
 - `mise.toml`, `.editorconfig`, `.shellcheckrc`, `.markdownlint.yaml`: development tooling. Users are not required to use mise.
@@ -75,7 +78,6 @@ Keep these in sync whenever a recipe is added, removed, or changes behavior:
 - `template/justfile` (recipe and its description comment)
 - the "Commands" section in `README.md`
 - the "Commands" section in `template/AGENTS-meta-repo.md`, which is how agents in user workspaces learn the recipes
-- `template/.claude/settings.json`, if the recipe is read-only and safe to auto-allow
 
 New files under `template/` are picked up by `install.sh` automatically. If one should not be copied as-is
 (like `.gitignore`), handle it explicitly in `install.sh`.

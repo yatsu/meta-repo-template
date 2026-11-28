@@ -6,7 +6,7 @@ The meta-repo itself contains no application code, only:
 
 - the list of managed repositories (`repos.txt`)
 - scripts to operate on them (`justfile`, `scripts/`)
-- cross-repo instructions for agents (`AGENTS-meta-repo.md`, `.claude/`)
+- cross-repo instructions for agents (`AGENTS-meta-repo.md`)
 
 Managed repositories are plain `git clone`s under `repos/`, excluded from the meta-repo's git via `.gitignore`.
 
@@ -18,7 +18,6 @@ This repository is not used as the workspace itself. Clone it anywhere and run `
 ├── repos.txt             # list of managed repositories
 ├── justfile              # commands
 ├── scripts/              # implementations called from the justfile
-├── .claude/              # Claude Code project settings
 ├── .gitignore            # ignores repos/ and worktrees/
 ├── repos/<name>/         # cloned repositories (untracked)
 └── worktrees/<branch>/<name>/   # worktrees for parallel work (untracked)
@@ -196,8 +195,9 @@ cd worktrees/feature/foo && claude
 
 Because `worktrees/<branch>/` sits inside the meta-repo, an agent started there still loads the workspace's root instructions
 (`CLAUDE.md`, `AGENTS.md`) and Claude Code skills in `.claude/skills/`. Claude Code reads the shared `.claude/settings.json`
-only from the directory it starts in, so `just wt-new` links `worktrees/<branch>/.claude/settings.json` to the workspace's
-file, and `just wt-rm` removes the link again. A `settings.json` you put there yourself is never replaced or removed.
+only from the directory it starts in, so when the workspace has that file, `just wt-new` links
+`worktrees/<branch>/.claude/settings.json` to it, and `just wt-rm` removes the link again. A `settings.json` you put
+there yourself is never replaced or removed.
 No upstream is configured, so push the first time with `git push -u origin <branch>`.
 
 ### Base branches
@@ -420,4 +420,5 @@ new branches from the branch currently checked out in `repos/notes/` unless a ba
 
 - **No symlinks**: Claude Code resolves symlinks to their real path before looking for `CLAUDE.md` in parent directories, so a session started inside a symlinked repository does not load the root `CLAUDE.md`.
 - **No submodules**: this template assumes repositories you develop yourself, where pinning commits is unnecessary. Submodules add detached HEADs and pointer updates, which make branch operations by agents error-prone.
+- **No permission allow rules for the recipes**: the template ships no `.claude/settings.json`. A rule such as `Bash(just status *)` matches the command text only, and `just` runs the nearest justfile, so the same command typed inside a repository that has its own justfile would run that repository's `status` recipe without a prompt. If you want read-only recipes to run without prompts, allow them in a form that names this workspace's justfile by absolute path, e.g. `Bash(just --justfile /path/to/workspace/justfile status *)`, in your own user settings, and have the agent use that form. A workspace installed from an earlier version of this template has a `.claude/settings.json` with the unsafe rules; remove the `just` entries from it.
 - **Not built on `--add-dir`**: `CLAUDE.md` files in added directories are not loaded by default, and there is no place to keep cross-repo rules.
