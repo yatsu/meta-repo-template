@@ -3,6 +3,10 @@ set positional-arguments
 # Lets wt-* recipes find the worktree set they are run from; [branch] can be omitted inside worktrees/<branch>/
 export META_INVOCATION_DIR := invocation_directory()
 
+# Uncomment when the agent uses the superpowers plugin (`install.sh --superpowers` does it for you): wt-new then
+# links .superpowers in each worktree to worktrees/<branch>/.superpowers/, as AGENTS-superpowers.md expects
+# export META_SUPERPOWERS := "1"
+
 # List recipes
 help:
     @just --list --unsorted

@@ -56,6 +56,9 @@ the recipe exits non-zero at the end if any repository failed.
   `branch.<branch>.meta-base`; for an existing branch or worktree, `repo@<base>` only updates the record.
   No upstream is set; push with `git push -u origin <branch>`.
   Running it again for the same branch adds worktrees for the repositories that do not have one yet.
+  If the justfile exports `META_SUPERPOWERS` (off by default), each worktree also gets a `.superpowers` symlink to
+  `worktrees/<branch>/.superpowers/`, hidden from git through the repository's `info/exclude`; it is a scratch
+  directory shared by the set and is never committed.
   Fails if the set would be nested inside another set or contain one (e.g. `feature` while `feature/foo` exists).
 - `just wt-status [branch] [repo...]`: Same as `just status`, for the worktrees of `<branch>`, plus a BASE column with each
   repository's recorded base and ahead/behind counts against it (`(unknown)` when no base is recorded). The base is
@@ -83,7 +86,8 @@ the recipe exits non-zero at the end if any repository failed.
 - `just wt-rm <branch> [--force]`: Remove the worktrees of `<branch>` and any parent directories left empty.
   Deletes a branch only if it has no commits on top of its recorded base and was never pushed; other branches are kept.
   Worktrees with uncommitted changes are skipped unless `--force` is given; only use `--force` when the user asks.
-  Other files in `worktrees/<branch>/` are never deleted and are reported as kept.
+  Other files in `worktrees/<branch>/` are never deleted and are reported as kept; `.superpowers/` there is removed
+  only when it holds nothing.
 
 ## Parallel work with worktrees
 

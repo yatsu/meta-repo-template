@@ -11,12 +11,22 @@ Files at the repository root are for developing the template and are not install
 
 - `install.sh`: copies `template/` into a target directory without overwriting existing files, and appends
   missing entries from `template/.gitignore` to the target's `.gitignore`.
+  `--superpowers` / `--no-superpowers` (asked on a terminal when neither is given; otherwise the workspace's current
+  setting, off by default) decide whether `AGENTS-superpowers.md` is copied and whether the `META_SUPERPOWERS` line in
+  the target's justfile is uncommented. That line is the only thing `install.sh` edits in an existing file besides
+  `.gitignore`; keep its text identical in `install.sh` (`SP_LINE`) and `template/justfile`.
 - `template/justfile`: thin wrappers only. Each recipe calls `scripts/<name>.sh "$@"` (`set positional-arguments`).
   The comment above a recipe is its `just --list` description.
 - `template/scripts/_lib.sh`: shared helpers (manifest parsing, name validation, worktree sets, base records, colors).
   Every script sources it. A worktree branch's base is stored in git config as `branch.<branch>.meta-base`.
   `wt-new` symlinks `worktrees/<branch>/.claude/settings.json` to the root `.claude/settings.json` (Claude Code reads
   that file only from its start directory); `wt-rm` removes it and does not report it as a leftover file.
+  When the justfile exports `META_SUPERPOWERS=1` (shipped commented out), `wt-new` also symlinks
+  `worktrees/<branch>/<repo>/.superpowers` to `../.superpowers` and adds `/.superpowers` to the repo's `info/exclude`,
+  because superpowers' helper scripts put their plan workspace at the git toplevel of the directory they run in; the
+  set then shares one ledger. A worktree with its own `.superpowers` is left alone, and a link that cannot be created
+  is a warning, not a failure. Cleanup is not behind the switch: `wt-rm` removes the set-level directory only when it
+  holds nothing but `sdd/.gitignore`, and reports it as kept otherwise.
   The justfile exports `META_INVOCATION_DIR` (`invocation_directory()`); `pick_branch` uses it so that the `wt-*`
   scripts take the branch from the current worktree set and treat all arguments as repo names there.
   `wt-new` and `wt-rm` always require an explicit branch.
@@ -83,6 +93,7 @@ shellcheck -x install.sh template/scripts/*.sh
 ```
 
 Smoke-test in a scratch directory, never in this repository: run `install.sh` into a new directory and into an
-existing one with its own `.gitignore` and a conflicting file, then create local bare
+existing one with its own `.gitignore` and a conflicting file, with and without `--superpowers` (without a terminal
+it does not ask and installs without superpowers), then create local bare
 repositories as remotes (`git init --bare -b main`), list them in `repos.txt` with `file://` URLs, and exercise
 every recipe, including the failure paths (unknown repo name, dirty repository, existing worktree, nested worktree sets, missing base, `--force`).

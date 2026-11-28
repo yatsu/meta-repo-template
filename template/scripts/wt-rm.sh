@@ -3,7 +3,8 @@
 # Worktrees with uncommitted changes are only removed with --force.
 # A removed worktree's branch is deleted too when it is unused: no commits on top of its recorded
 # base and never pushed. Branches with commits, pushed branches, and branches without a base are kept.
-# Other files in the directory are kept and reported.
+# Other files in the directory are kept and reported, including worktrees/<branch>/.superpowers/ while
+# it still holds a plan's ledger (see _lib.sh); an unused one is removed.
 # usage: wt-rm.sh <branch> [--force]   (in either order)
 set -euo pipefail
 source "$(dirname "$0")/_lib.sh"
@@ -57,6 +58,10 @@ for dst in "$wt_root"/*/; do
     [[ -e $dst/.git ]] || continue
     name=$(basename "$dst")
     src="$REPOS_DIR/$name"
+    # The link from wt-new must not count as an uncommitted change if its exclude entry was lost
+    if is_superpowers_link "$dst/$SP_DIR"; then
+        add_exclude "$dst" "/$SP_DIR" || true
+    fi
     if [[ -z $force ]] && is_dirty "$dst"; then
         warn "$name: has uncommitted changes, skipping (use --force to discard)"
         failed=1
@@ -71,7 +76,10 @@ for dst in "$wt_root"/*/; do
     [[ -n $wt_branch ]] && cleanup_branch "$src" "$wt_branch"
 done
 
-wt_set_exists "$branch" || unlink_settings "$branch"
+if ! wt_set_exists "$branch"; then
+    unlink_settings "$branch"
+    remove_unused_superpowers "$branch"
+fi
 prune_empty_dirs "$wt_root"
 
 # Files that are not worktrees (plans, notes) are never deleted; point them out instead.
@@ -79,6 +87,8 @@ if [[ -d $wt_root ]]; then
     while IFS= read -r entry; do
         [[ -e $entry/.git ]] && continue
         [[ $entry == "$wt_root/.claude" ]] && is_managed_settings_dir "$branch" && continue
+        # Still linked from the worktrees that could not be removed
+        [[ $entry == "$wt_root/$SP_DIR" ]] && wt_set_exists "$branch" && continue
         suffix=""
         [[ -d $entry ]] && suffix="/"
         warn "kept ${entry#"$ROOT"/}$suffix (not a worktree)"

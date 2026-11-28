@@ -6,7 +6,9 @@
 # it never fetches, and a base name resolves to the local branch first, then to origin/<base>.
 # The base is recorded as branch.<branch>.meta-base in each repo's git config. For a repo that
 # already has the branch or the worktree, repo@<base> only updates the record.
-# Also links worktrees/<branch>/.claude/settings.json to the workspace's .claude/settings.json.
+# Also links worktrees/<branch>/.claude/settings.json to the workspace's .claude/settings.json and,
+# when META_SUPERPOWERS=1 (set in the justfile), .superpowers in every worktree of the set to
+# worktrees/<branch>/.superpowers/ (see _lib.sh).
 # usage: wt-new.sh <branch> [repo[@base]...]   (defaults to every cloned repo)
 set -euo pipefail
 source "$(dirname "$0")/_lib.sh"
@@ -121,9 +123,13 @@ done 3< <(read_manifest)
 
 if wt_set_exists "$branch"; then
     link_settings "$branch"
+    if superpowers_enabled; then
+        link_superpowers "$branch"
+    fi
     echo "worktree ready: ${wt_root#"$ROOT"/}"
 else
     unlink_settings "$branch"
+    remove_unused_superpowers "$branch"
     prune_empty_dirs "$wt_root"
 fi
 exit "$failed"

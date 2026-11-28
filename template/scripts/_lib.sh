@@ -160,6 +160,75 @@ unlink_settings() {
     fi
 }
 
+# The superpowers plugin's helper scripts keep a plan's ledger, briefs, and review packages in
+# .superpowers/sdd/ at the top of the git working tree they run in. A set spans several working trees,
+# so each one gets a relative symlink to a directory shared by the set:
+# worktrees/<branch>/<repo>/.superpowers -> ../.superpowers. The link is hidden from git through the
+# repo's info/exclude, which all of its worktrees share.
+# Links are created only when the justfile exports META_SUPERPOWERS=1; removing them needs no switch.
+SP_DIR=.superpowers
+SP_LINK_TARGET="../$SP_DIR"
+
+superpowers_enabled() { [[ ${META_SUPERPOWERS:-} == 1 ]]; }
+
+# Add PATTERN to info/exclude of the repo that the working tree DIR belongs to, unless it is there.
+add_exclude() {
+    local dir=$1 pattern=$2 file
+    file=$(git -C "$dir" rev-parse --git-path info/exclude 2>/dev/null) || return 1
+    [[ $file == /* ]] || file="$dir/$file"
+    grep -qxF -- "$pattern" "$file" 2>/dev/null && return 0
+    mkdir -p "$(dirname "$file")" || return 1
+    # Start on a new line if the file does not end with one
+    if [[ -s $file && -n $(tail -c 1 "$file") ]]; then
+        echo >>"$file" || return 1
+    fi
+    echo "$pattern" >>"$file"
+}
+
+is_superpowers_link() { [[ -L $1 && $(readlink "$1") == "$SP_LINK_TARGET" ]]; }
+
+# Link .superpowers in every worktree of the set to worktrees/<branch>/.superpowers/.
+# A worktree that has its own .superpowers (tracked by the repo, or put there by the user) keeps it.
+link_superpowers() {
+    local set_dir="$WORKTREES_DIR/$1" dst linked=0
+    for dst in "$set_dir"/*/; do
+        dst=${dst%/}
+        [[ -e $dst/.git ]] || continue
+        if ! is_superpowers_link "$dst/$SP_DIR"; then
+            [[ -e $dst/$SP_DIR || -L $dst/$SP_DIR ]] && continue
+        fi
+        # The exclude entry comes first, so the link never shows up as an untracked file.
+        # It is checked for an existing link too, in case the entry was lost.
+        add_exclude "$dst" "/$SP_DIR" || {
+            warn "$(basename "$dst"): cannot update info/exclude for the $SP_DIR link"
+            continue
+        }
+        # The link is a convenience: failing to create it must not fail wt-new
+        if [[ ! -L $dst/$SP_DIR ]] && ! ln -s "$SP_LINK_TARGET" "$dst/$SP_DIR" 2>/dev/null; then
+            warn "$(basename "$dst"): cannot create the $SP_DIR link"
+            continue
+        fi
+        linked=1
+    done
+    [[ $linked -eq 1 ]] || return 0
+    mkdir -p "$set_dir/$SP_DIR" 2>/dev/null ||
+        warn "${set_dir#"$ROOT"/}/$SP_DIR is not a directory; the $SP_DIR links point nowhere"
+}
+
+# Remove worktrees/<branch>/.superpowers when no plan is left in it. superpowers deletes a finished
+# plan's directory but leaves sdd/.gitignore ("*") behind; anything else, such as a ledger, is kept.
+remove_unused_superpowers() {
+    local dir="$WORKTREES_DIR/$1/$SP_DIR"
+    [[ -d $dir && ! -L $dir ]] || return 0
+    [[ -z $(find "$dir" -mindepth 1 ! -path "$dir/sdd" ! -path "$dir/sdd/.gitignore") ]] || return 0
+    if [[ -e $dir/sdd/.gitignore || -L $dir/sdd/.gitignore ]]; then
+        [[ -f $dir/sdd/.gitignore && ! -L $dir/sdd/.gitignore && $(cat "$dir/sdd/.gitignore") == "*" ]] || return 0
+        rm "$dir/sdd/.gitignore"
+    fi
+    rmdir "$dir/sdd" 2>/dev/null || true
+    rmdir "$dir" 2>/dev/null || true
+}
+
 # Print "name dir" for each repo (in repos.txt order) that has a worktree in worktrees/<branch>/,
 # limited to the given repos if any. Named repos without a worktree are reported.
 wt_worktrees() {

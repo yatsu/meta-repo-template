@@ -47,6 +47,15 @@ Install it into your workspace. The directory is created if it does not exist, a
 `install.sh` never overwrites files. Files that already exist in the workspace are skipped and reported, and
 entries missing from `.gitignore` are appended to it.
 
+On a terminal it asks whether the agent uses the [superpowers](https://github.com/obra/superpowers) plugin. Answer in
+advance with `--superpowers` or `--no-superpowers`; without a terminal and without either option it installs without
+superpowers, or keeps the setting of a workspace that is already installed. See
+[With the superpowers plugin](#with-the-superpowers-plugin) for what the answer changes.
+
+```bash
+/tmp/meta-repo-template/install.sh --superpowers ~/src/my-workspace
+```
+
 Then, in the workspace:
 
 1. Adopt the agent instructions as described in [Agent instructions](#agent-instructions).
@@ -91,6 +100,21 @@ skills assume one repository and one session; the file tells them where the plan
 that `just wt-new` already provides isolation, how to brief subagents on worktree paths, and that a set is finished as
 "Finishing a task" describes rather than through the skill's own merge options.
 
+Answering yes to `install.sh` (or passing `--superpowers`) does two things: it installs `AGENTS-superpowers.md`, and it
+enables this line in the workspace's `justfile`, which ships commented out:
+
+```just
+export META_SUPERPOWERS := "1"
+```
+
+superpowers' helper scripts keep a plan's ledger, task briefs, and review packages in `.superpowers/sdd/` at the top of
+the git repository they run in, which no instruction can change. A worktree set is several repositories, so with the
+line enabled `just wt-new` links `.superpowers` in each worktree to `worktrees/<branch>/.superpowers/`: run from any
+repository of the set, the helpers share one workspace and one ledger. The link is hidden from git by a
+`/.superpowers` line in each repository's `.git/info/exclude`, and a repository that already has its own
+`.superpowers` is left alone. `just wt-rm` keeps `worktrees/<branch>/.superpowers/` next to the plan while it still
+holds a ledger, so an unfinished plan resumes when you create the set again, and removes it otherwise.
+
 - **Using superpowers**: append `AGENTS-superpowers.md` to the file you adopted above, after the meta-repo instructions,
   then delete it. Project instructions take precedence over superpowers' skills, so this is enough; nothing in the
   plugin needs changing.
@@ -99,8 +123,13 @@ that `just wt-new` already provides isolation, how to brief subagents on worktre
     cat AGENTS-superpowers.md >> CLAUDE.md && rm AGENTS-superpowers.md
     ```
 
-- **Not using superpowers**: delete `AGENTS-superpowers.md`. It refers to superpowers skills by name and does nothing
-  without them.
+- **Not using superpowers**: nothing to do. `AGENTS-superpowers.md` is not installed, the line stays commented out,
+  and `just wt-new` creates no links.
+- **Changing your mind**: run `install.sh --superpowers <workspace>` or `install.sh --no-superpowers <workspace>`
+  again. It switches the line in the `justfile` and installs `AGENTS-superpowers.md` if it is missing; it never deletes
+  that file or text you appended elsewhere. A `justfile` without the line, such as one from an older version of this
+  template, is not edited: add the line by hand. Sets that already exist get their links from
+  `just wt-new <branch> <repo>` with a repository the set already has, and lose them with `just wt-rm`.
 
 ## Commands
 
