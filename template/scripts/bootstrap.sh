@@ -29,10 +29,17 @@ while read -r name url branch <&3; do
         warn "$name: local-only repo is missing; move or create the repository at ${dir#"$ROOT"/}/"
         continue
     fi
+    # git would read a URL that starts with "-" as an option. add.sh refuses one, but repos.txt can
+    # also be edited by hand or come with a workspace someone else set up.
+    if [[ $url == -* ]]; then
+        warn "$name: invalid url: $url"
+        failed=1
+        continue
+    fi
     args=()
     [[ $branch != "-" ]] && args=(--branch "$branch")
     info "clone $name <- $url${args[1]+ (${args[1]})}"
-    git clone ${args[@]+"${args[@]}"} "$url" "$dir" || {
+    git clone ${args[@]+"${args[@]}"} -- "$url" "$dir" || {
         warn "$name: clone failed"
         failed=1
     }
