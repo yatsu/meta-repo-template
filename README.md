@@ -46,13 +46,13 @@ Install it into your workspace. The directory is created if it does not exist, a
 `install.sh` never overwrites files. Files that already exist in the workspace are skipped and reported, and
 entries missing from `.gitignore` are appended to it.
 
-On a terminal it asks whether the agent uses the [superpowers](https://github.com/obra/superpowers) plugin. Answer in
-advance with `--superpowers` or `--no-superpowers`; without a terminal and without either option it installs without
-superpowers, or keeps the setting of a workspace that is already installed. See
-[With the superpowers plugin](#with-the-superpowers-plugin) for what the answer changes.
+On a terminal it asks whether the agent uses the [superpowers](https://github.com/obra/superpowers) and
+[Cartonaut](https://github.com/yatsu/cartonaut) plugins. Answer in advance with `--cartonaut` or `--no-cartonaut`;
+without a terminal and without either option it installs without them, or keeps the setting of a workspace that is
+already installed. See [With the Cartonaut plugin](#with-the-cartonaut-plugin) for what the answer changes.
 
 ```bash
-/tmp/meta-repo-template/install.sh --superpowers ~/src/my-workspace
+/tmp/meta-repo-template/install.sh --cartonaut ~/src/my-workspace
 ```
 
 Then, in the workspace:
@@ -92,43 +92,63 @@ Put them where your agent reads project instructions. Pick one:
 
 When you add or change recipes, update the "Commands" section of the adopted file as well.
 
-### With the superpowers plugin
+### With the Cartonaut plugin
 
-`AGENTS-superpowers.md` adjusts the [superpowers](https://github.com/obra/superpowers) skills to this workspace. Those
-skills assume one repository and one session; the file tells them where the plan lives (`worktrees/<branch>/PLAN.md`),
-that `just wt-new` already provides isolation, how to brief subagents on worktree paths, and that a set is finished as
-"Finishing a task" describes rather than through the skill's own merge options.
+[Cartonaut](https://github.com/yatsu/cartonaut) is a development skill plugin for Claude Code that fits the way this
+template works with worktree sets. It runs on top of [superpowers](https://github.com/obra/superpowers): a disposable
+`PLAN.md` is agreed on in one session, a second session started in the worktree set breaks it into `TASKS.md` and
+carries it out, and a human-facing specification and a record of design decisions are written as the work goes. In a
+worktree set the plan and the tasks live in `worktrees/<branch>/`, next to the worktrees they describe.
 
-Answering yes to `install.sh` (or passing `--superpowers`) does two things: it installs `AGENTS-superpowers.md`, and it
+`AGENTS-cartonaut.md` adjusts the superpowers and Cartonaut skills to this workspace. Those skills assume one
+repository; the file tells them that the worktree set is the work location and that `just wt-new` creates it, that
+every task changes one repository, how to brief subagents on worktree paths, where the specification and the decision
+record are committed, that the final review runs once per repository from that repository's own base, and that a set
+is finished as "Finishing a task" describes rather than through the skill's own merge options. It does not repeat what
+Cartonaut's own instruction text decides: the names of the plan and the tasks, the two sessions, and which skill does
+the final review.
+
+Answering yes to `install.sh` (or passing `--cartonaut`) does two things: it installs `AGENTS-cartonaut.md`, and it
 enables this line in the workspace's `justfile`, which ships commented out:
 
 ```just
 export META_SUPERPOWERS := "1"
 ```
 
-superpowers' helper scripts keep a plan's ledger, task briefs, and review packages in `.superpowers/sdd/` at the top of
-the git repository they run in, which no instruction can change. A worktree set is several repositories, so with the
-line enabled `just wt-new` links `.superpowers` in each worktree to `worktrees/<branch>/.superpowers/`: run from any
+superpowers' helper scripts keep a change's ledger, task briefs, and review packages in `.superpowers/sdd/` at the top
+of the git repository they run in, which no instruction can change. A worktree set is several repositories, so with
+the line enabled `just wt-new` links `.superpowers` in each worktree to `worktrees/<branch>/.superpowers/`: run from any
 repository of the set, the helpers share one workspace and one ledger. The link is hidden from git by a
 `/.superpowers` line in each repository's `.git/info/exclude`, and a repository that already has its own
 `.superpowers` is left alone. `just wt-rm` keeps `worktrees/<branch>/.superpowers/` next to the plan while it still
-holds a ledger, so an unfinished plan resumes when you create the set again, and removes it otherwise.
+holds a ledger, so an unfinished change resumes when you create the set again, and removes it otherwise.
 
-- **Using superpowers**: append `AGENTS-superpowers.md` to the file you adopted above, after the meta-repo instructions,
-  then delete it. Project instructions take precedence over superpowers' skills, so this is enough; nothing in the
-  plugin needs changing.
+- **Using Cartonaut**:
+    1. Install the plugins as Cartonaut's README describes: superpowers, Cartonaut, and the review skill it recommends,
+       `ce-code-review`.
+    2. Append `AGENTS-cartonaut.md` to the file you adopted above, after the meta-repo instructions, then delete it.
+       Project instructions take precedence over the plugins' skills, so this is enough; nothing in the plugins needs
+       changing.
 
-    ```bash
-    cat AGENTS-superpowers.md >> CLAUDE.md && rm AGENTS-superpowers.md
-    ```
+        ```bash
+        cat AGENTS-cartonaut.md >> CLAUDE.md && rm AGENTS-cartonaut.md
+        ```
 
-- **Not using superpowers**: nothing to do. `AGENTS-superpowers.md` is not installed, the line stays commented out,
-  and `just wt-new` creates no links.
-- **Changing your mind**: run `install.sh --superpowers <workspace>` or `install.sh --no-superpowers <workspace>`
-  again. It switches the line in the `justfile` and installs `AGENTS-superpowers.md` if it is missing; it never deletes
+    3. Start the agent at the workspace root and ask for `cartonaut:setup`. It adds Cartonaut's own section,
+       `## cartonaut`, to the same instructions, and asks where the specification and the decision record go. Name a
+       repository for them, usually the one the others depend on; they do not go into the meta-repo.
+
+- **Not using Cartonaut**: nothing to do. `AGENTS-cartonaut.md` is not installed, the line stays commented out,
+  and `just wt-new` creates no links. superpowers without Cartonaut is not covered by this template.
+- **Changing your mind**: run `install.sh --cartonaut <workspace>` or `install.sh --no-cartonaut <workspace>`
+  again. It switches the line in the `justfile` and installs `AGENTS-cartonaut.md` if it is missing; it never deletes
   that file or text you appended elsewhere. A `justfile` without the line, such as one from an older version of this
   template, is not edited: add the line by hand. Sets that already exist get their links from
   `just wt-new <branch> <repo>` with a repository the set already has, and lose them with `just wt-rm`.
+- **Coming from `AGENTS-superpowers.md`**: earlier versions of this template shipped that file for superpowers alone,
+  with `--superpowers`. Its text told `writing-plans` to save its output as `PLAN.md`, which Cartonaut now uses for the
+  agreed plan. Replace the "Superpowers in a meta-repo workspace" section in your instructions with
+  `AGENTS-cartonaut.md`, then run `cartonaut:setup`. The `META_SUPERPOWERS` line in the `justfile` stays as it is.
 
 ## Commands
 
