@@ -11,10 +11,12 @@ Files at the repository root are for developing the template and are not install
 
 - `install.sh`: copies `template/` into a target directory without overwriting existing files, and appends
   missing entries from `template/.gitignore` to the target's `.gitignore`.
-  `--superpowers` / `--no-superpowers` (asked on a terminal when neither is given; otherwise the workspace's current
-  setting, off by default) decide whether `AGENTS-superpowers.md` is copied and whether the `META_SUPERPOWERS` line in
+  `--cartonaut` / `--no-cartonaut` (asked on a terminal when neither is given; otherwise the workspace's current
+  setting, off by default) decide whether `AGENTS-cartonaut.md` is copied and whether the `META_SUPERPOWERS` line in
   the target's justfile is uncommented. That line is the only thing `install.sh` edits in an existing file besides
-  `.gitignore`; keep its text identical in `install.sh` (`SP_LINE`) and `template/justfile`.
+  `.gitignore`; keep its text identical in `install.sh` (`SP_LINE`) and `template/justfile`. The line keeps its name
+  because it turns on the `.superpowers` links. The old `--superpowers` options are refused with a pointer to the new
+  ones.
 - `template/justfile`: thin wrappers only. Each recipe calls `scripts/<name>.sh "$@"` (`set positional-arguments`).
   The comment above a recipe is its `just --list` description.
 - `template/scripts/_lib.sh`: shared helpers (manifest parsing, name validation, worktree sets, base records, colors).
@@ -44,10 +46,15 @@ Files at the repository root are for developing the template and are not install
   A `-` URL marks a local-only repo that `bootstrap` never clones. Decide whether to fetch by the repo's actual
   `origin` remote (`has_origin`), not by the manifest URL, since a local-only repo may still have one.
 - `template/AGENTS-meta-repo.md`: instructions users adopt as their workspace's CLAUDE.md or AGENTS.md.
-- `template/AGENTS-superpowers.md`: optional addendum for workspaces where the agent uses the superpowers plugin.
-  It overrides the superpowers skills where they assume a single repository or a single session (plan location,
-  worktree creation, subagent briefs, finishing). Users append it to the adopted instructions or delete it.
-  Keep it consistent with the sections of `AGENTS-meta-repo.md` it refers to ("Cross-repo changes", "Finishing a task").
+- `template/AGENTS-cartonaut.md`: optional addendum for workspaces where the agent uses the superpowers plugin
+  together with the cartonaut plugin (https://github.com/yatsu/cartonaut). It says how their skills work in a worktree
+  set: the work location and who creates it, one repository per task, the helper scripts' shared ledger, subagent
+  briefs, where the specification and the decision record are committed, one final review per repository, finishing.
+  Users append it to the adopted instructions or delete it. It must not restate what cartonaut's own instruction text
+  (the `## cartonaut` section that `cartonaut:setup` adds) decides: the PLAN and TASKS names, the two sessions, the
+  review skill. Refer to cartonaut by skill name and PLAN section name only.
+  Keep it consistent with the sections of `AGENTS-meta-repo.md` it refers to ("Repositories", "Cross-repo changes",
+  "Finishing a task"). superpowers without cartonaut is not supported.
 - The template ships no `.claude/settings.json`. Do not add permission allow rules for recipes: a rule such as
   `Bash(just status *)` matches the command text only, and `just` runs the nearest justfile, so inside a repository
   that has its own justfile the rule would run that repository's recipe without a prompt.
@@ -95,7 +102,23 @@ shellcheck -x install.sh template/scripts/*.sh
 ```
 
 Smoke-test in a scratch directory, never in this repository: run `install.sh` into a new directory and into an
-existing one with its own `.gitignore` and a conflicting file, with and without `--superpowers` (without a terminal
+existing one with its own `.gitignore` and a conflicting file, with and without `--cartonaut` (without a terminal
 it does not ask and installs without superpowers), then create local bare
 repositories as remotes (`git init --bare -b main`), list them in `repos.txt` with `file://` URLs, and exercise
 every recipe, including the failure paths (unknown repo name, dirty repository, existing worktree, nested worktree sets, missing base, `--force`).
+
+## cartonaut
+
+This project uses the cartonaut plugin on top of Superpowers. Where a cartonaut skill and a skill from another plugin disagree, follow cartonaut; these project instructions take precedence over those skills.
+
+Terms: Superpowers' "spec" or "design doc" is the PLAN (`PLAN.md`); its "plan" (written by writing-plans) is TASKS (`TASKS.md`).
+
+The steps below are added to the Superpowers workflows in this project. They are required whenever those workflows run, whatever the size of the change:
+
+- When this section is new, or a cartonaut skill reports a missing prerequisite: invoke `cartonaut:setup`.
+- `brainstorming`: right before writing the design doc, invoke `cartonaut:plan`. After the user approves the PLAN, do not invoke writing-plans in this session; tell the user how to start the execution session, and stop.
+- `writing-plans`: save TASKS in the same directory as its PLAN, named after it: `PLAN.md` gives `TASKS.md`, and `PLAN-<topic>.md` gives `TASKS-<topic>.md`. Write the absolute path of the PLAN on its `**Spec:**` line.
+- Executing a PLAN (the user asks you to execute `PLAN.md`, or to carry out its work) when no TASKS file matching that PLAN exists next to it: invoke `writing-plans` first to write TASKS, then execute TASKS with `subagent-driven-development` or `executing-plans`. Do not execute the PLAN directly.
+- `subagent-driven-development` and `executing-plans`, after each task: when you append a task's completion to the ledger, invoke `cartonaut:design-decisions`.
+- `subagent-driven-development` and `executing-plans`, when all tasks are complete (before the final whole-branch review, or before you report the work done when there is none): invoke `cartonaut:design-decisions`, then `cartonaut:spec`, then `cartonaut:review-guide`, then run the final review with `ce-code-review`, as a whole-branch review from the branch's merge base to HEAD. Each of these skills hands off to the next.
+- `subagent-driven-development` and `executing-plans`, at finish: before you delete the plan's workspace, invoke `cartonaut:design-decisions` once more for any rulings the final review produced. Do not delete the workspace until it has run.

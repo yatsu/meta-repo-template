@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Install the meta-repo template into a directory.
 # Copies template/ without overwriting existing files and appends missing .gitignore entries.
-# The superpowers addendum (AGENTS-superpowers.md and the META_SUPERPOWERS switch in the justfile) is
-# installed with --superpowers and left out with --no-superpowers. Without either option the script
-# asks on a terminal, and otherwise keeps what the workspace's justfile already says (off by default).
-# usage: install.sh [--superpowers | --no-superpowers] <target-dir>
+# The cartonaut addendum (AGENTS-cartonaut.md and the META_SUPERPOWERS switch in the justfile) is for
+# workspaces whose agent uses the superpowers and cartonaut plugins. It is installed with --cartonaut and
+# left out with --no-cartonaut. Without either option the script asks on a terminal, and otherwise keeps
+# what the workspace's justfile already says (off by default).
+# usage: install.sh [--cartonaut | --no-cartonaut] <target-dir>
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd -P)/template"
@@ -19,13 +20,16 @@ die() {
     exit 1
 }
 
-usage="usage: install.sh [--superpowers | --no-superpowers] <target-dir>"
-superpowers="" # yes, no, or empty: ask, or keep what the workspace has
+usage="usage: install.sh [--cartonaut | --no-cartonaut] <target-dir>"
+cartonaut="" # yes, no, or empty: ask, or keep what the workspace has
 target=""
 for arg in "$@"; do
     case $arg in
-    --superpowers) superpowers=yes ;;
-    --no-superpowers) superpowers=no ;;
+    --cartonaut) cartonaut=yes ;;
+    --no-cartonaut) cartonaut=no ;;
+    --superpowers | --no-superpowers)
+        die "$arg was replaced by ${arg/superpowers/cartonaut}: the addendum now expects the cartonaut plugin as well ($usage)"
+        ;;
     -*) die "unknown option: $arg ($usage)" ;;
     *)
         [[ -z $target ]] || die "$usage"
@@ -56,9 +60,10 @@ fi
 
 echo "${C_BOLD}Installing into $DEST${C_RESET}"
 
-# The superpowers switch is one line in the workspace's justfile, shipped commented out.
+# The switch is one line in the workspace's justfile, shipped commented out. It is named after what it
+# turns on, the .superpowers links that wt-new creates.
 SP_LINE='export META_SUPERPOWERS := "1"'
-SP_FILE="AGENTS-superpowers.md"
+SP_FILE="AGENTS-cartonaut.md"
 
 # Print the state of the switch: on, off (commented out), or none (no justfile, or one without the line).
 sp_switch() {
@@ -81,16 +86,16 @@ set_sp_switch() {
     rm -f "$tmp"
 }
 
-if [[ -z $superpowers ]]; then
+if [[ -z $cartonaut ]]; then
     # An installed workspace keeps its setting unless told otherwise
-    superpowers=no
-    [[ $(sp_switch) == on ]] && superpowers=yes
+    cartonaut=no
+    [[ $(sp_switch) == on ]] && cartonaut=yes
     if [[ -t 0 ]]; then
-        if [[ $superpowers == yes ]]; then hint="Y/n"; else hint="y/N"; fi
-        read -r -p "Does the agent use the superpowers plugin? [$hint] " answer || answer=""
+        if [[ $cartonaut == yes ]]; then hint="Y/n"; else hint="y/N"; fi
+        read -r -p "Does the agent use the superpowers and cartonaut plugins? [$hint] " answer || answer=""
         case $answer in
-        [Yy]*) superpowers=yes ;;
-        [Nn]*) superpowers=no ;;
+        [Yy]*) cartonaut=yes ;;
+        [Nn]*) cartonaut=no ;;
         esac
     fi
 fi
@@ -104,8 +109,8 @@ while IFS= read -r -d '' rel <&3; do
         skipped+=("$rel")
         continue
     fi
-    if [[ $rel == "$SP_FILE" && $superpowers == no ]]; then
-        echo "${C_DIM}omit${C_RESET}    $rel (superpowers not used)"
+    if [[ $rel == "$SP_FILE" && $cartonaut == no ]]; then
+        echo "${C_DIM}omit${C_RESET}    $rel (cartonaut not used)"
         continue
     fi
     mkdir -p "$(dirname "$DEST/$rel")"
@@ -115,14 +120,14 @@ done 3< <(cd "$SRC" && find . -type f -print0 | sort -z)
 
 # Turn the switch to match the answer. Only the switch line changes, in a justfile that has it.
 sp_manual=""
-case "$superpowers:$(sp_switch)" in
+case "$cartonaut:$(sp_switch)" in
 yes:off)
     set_sp_switch "# $SP_LINE" "$SP_LINE"
-    echo "${C_DIM}update${C_RESET}  justfile (superpowers links on)"
+    echo "${C_DIM}update${C_RESET}  justfile (.superpowers links on)"
     ;;
 no:on)
     set_sp_switch "$SP_LINE" "# $SP_LINE"
-    echo "${C_DIM}update${C_RESET}  justfile (superpowers links off)"
+    echo "${C_DIM}update${C_RESET}  justfile (.superpowers links off)"
     ;;
 yes:none) sp_manual=1 ;;
 esac
@@ -157,14 +162,15 @@ fi
 
 if [[ -n $sp_manual ]]; then
     echo
-    echo "${C_YELLOW}The justfile has no superpowers switch.${C_RESET} Add this line to it so that wt-new links .superpowers:"
+    echo "${C_YELLOW}The justfile has no META_SUPERPOWERS switch.${C_RESET} Add this line to it so that wt-new links .superpowers:"
     echo "  $SP_LINE"
 fi
 
-if [[ $superpowers == yes ]]; then
-    sp_step="Append $SP_FILE to it, after the meta-repo instructions, then delete that file."
+if [[ $cartonaut == yes ]]; then
+    sp_step="Append $SP_FILE to it, after the meta-repo instructions, then delete that file.
+     Install the superpowers and cartonaut plugins, then ask the agent for cartonaut:setup in the workspace."
 else
-    sp_step="superpowers is off; run install.sh --superpowers on this directory to turn it on later."
+    sp_step="cartonaut is off; run install.sh --cartonaut on this directory to turn it on later."
 fi
 cat <<EOF
 
