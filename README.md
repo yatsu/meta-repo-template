@@ -214,10 +214,10 @@ cd worktrees/feature/foo && claude
 ```
 
 Because `worktrees/<branch>/` sits inside the meta-repo, an agent started there still loads the workspace's root instructions
-(`CLAUDE.md`, `AGENTS.md`) and Claude Code skills in `.claude/skills/`. Claude Code reads the shared `.claude/settings.json`
-only from the directory it starts in, so when the workspace has that file, `just wt-new` links
-`worktrees/<branch>/.claude/settings.json` to it, and `just wt-rm` removes the link again. A `settings.json` you put
-there yourself is never replaced or removed.
+(`CLAUDE.md`, `AGENTS.md`) and Claude Code skills in `.claude/skills/`. The template ships no `.claude/settings.json`,
+but you can add one to the workspace root. Claude Code reads that file only from the directory it starts in, so if the
+workspace has one, `just wt-new` links `worktrees/<branch>/.claude/settings.json` to it, and `just wt-rm` removes the
+link again. A `settings.json` you put in the worktree set yourself is never replaced or removed.
 No upstream is configured, so push the first time with `git push -u origin <branch>`.
 
 ### Base branches
